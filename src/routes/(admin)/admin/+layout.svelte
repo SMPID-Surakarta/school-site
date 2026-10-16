@@ -51,6 +51,12 @@
 					resource: 'settings',
 					icon: PanelsTopLeft
 				},
+				{
+					href: resolve('/admin/spmb'),
+					label: 'Halaman SPMB',
+					resource: 'settings',
+					icon: GraduationCap
+				},
 				{ href: resolve('/admin/posts'), label: 'Berita', resource: 'posts', icon: Newspaper },
 				{
 					href: resolve('/admin/categories'),
@@ -140,6 +146,7 @@
 	const SEGMENT_LABELS: Record<string, string> = {
 		admin: 'Dashboard',
 		'landing-page': 'Landing Page',
+		spmb: 'Halaman SPMB',
 		posts: 'Berita',
 		categories: 'Kategori',
 		media: 'Media',

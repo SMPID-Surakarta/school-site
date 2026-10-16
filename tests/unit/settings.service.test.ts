@@ -5,6 +5,7 @@ vi.mock('$lib/server/repositories/settings.repository');
 import * as settingsRepo from '$lib/server/repositories/settings.repository';
 import * as settingsService from '$lib/server/services/settings.service';
 import { defaultLandingPage, landingPageSchema } from '$lib/server/validators/landing-page';
+import { defaultSpmbConfig } from '$lib/server/validators/spmb';
 import { defaultTheme } from '$lib/utils/theme';
 
 beforeEach(() => {
@@ -121,6 +122,33 @@ describe('settings.service landing page', () => {
 		await expect(
 			settingsService.saveLandingPage('STAFF', defaultLandingPage)
 		).rejects.toMatchObject({ code: 'FORBIDDEN' });
+		expect(settingsRepo.get).not.toHaveBeenCalled();
+		expect(settingsRepo.upsert).not.toHaveBeenCalled();
+	});
+});
+
+describe('settings.service spmb page', () => {
+	it('returns defaults when spmbConfig is not configured', async () => {
+		vi.mocked(settingsRepo.get).mockResolvedValue(undefined);
+		await expect(settingsService.getSpmb('ADMIN')).resolves.toEqual(defaultSpmbConfig);
+	});
+
+	it('allows ADMIN to save SPMB page configuration', async () => {
+		vi.mocked(settingsRepo.upsert).mockResolvedValue({} as never);
+		const input = { ...defaultSpmbConfig, eyebrow: 'SPMB Tahun Ajaran 2027/2028' };
+
+		await settingsService.saveSpmb('ADMIN', input);
+
+		expect(settingsRepo.upsert).toHaveBeenCalledWith({ spmbConfig: input });
+	});
+
+	it('rejects non-admin reads and updates for SPMB page', async () => {
+		await expect(settingsService.getSpmb('EDITOR')).rejects.toMatchObject({
+			code: 'FORBIDDEN'
+		});
+		await expect(settingsService.saveSpmb('STAFF', defaultSpmbConfig)).rejects.toMatchObject({
+			code: 'FORBIDDEN'
+		});
 		expect(settingsRepo.get).not.toHaveBeenCalled();
 		expect(settingsRepo.upsert).not.toHaveBeenCalled();
 	});

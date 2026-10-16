@@ -7,11 +7,21 @@
 		GripVertical,
 		Pencil,
 		Plus,
+		RotateCcw,
 		Save,
+		SlidersHorizontal,
 		Trash2
 	} from '@lucide/svelte';
 	import { superForm } from 'sveltekit-superforms';
-	import { DEFAULT_NAV_ITEMS, STANDARD_LINKS, type NavLink } from '$lib/utils/navigation';
+	import schoolLogo from '$lib/assets/school-logo.smk.png';
+	import {
+		DEFAULT_NAV_ITEMS,
+		STANDARD_LINKS,
+		defaultNavbarConfig,
+		resolveNavbarConfig,
+		type NavLink,
+		type NavbarConfig
+	} from '$lib/utils/navigation';
 	import type { SaveMenuTreeInput } from '$lib/server/validators/menus';
 	import type { PageData } from './$types';
 
@@ -39,6 +49,9 @@
 
 	// svelte-ignore state_referenced_locally
 	let items = $state(withKeys(data.form.data.items));
+	// svelte-ignore state_referenced_locally
+	let navbar = $state<NavbarConfig>(resolveNavbarConfig(data.form.data.navbar));
+	let previewScrolled = $state(false);
 	let openKeys = $state<Record<string, boolean>>({});
 	let addTitle = $state('');
 	let addUrl = $state('');
@@ -48,7 +61,8 @@
 			items: items.map(({ key: _key, children, ...item }) => ({
 				...item,
 				children: children.map(({ key: _childKey, ...child }) => child)
-			}))
+			})),
+			navbar
 		};
 	}
 
@@ -62,10 +76,80 @@
 			// Server returns the fresh tree (with generated ids) after save.
 			if (form.valid) {
 				items = withKeys(form.data.items);
+				navbar = resolveNavbarConfig(form.data.navbar);
 				openKeys = {};
 			}
 		}
 	});
+
+	function resetNavbarDefaults() {
+		navbar = { ...defaultNavbarConfig };
+	}
+
+	const previewItems = $derived(
+		items.filter((i) => i.visible).length
+			? items.filter((i) => i.visible).slice(0, 6)
+			: DEFAULT_NAV_ITEMS.slice(0, 6)
+	);
+
+	const previewDurationClass = $derived(
+		navbar.animationSpeed === 'fast'
+			? 'duration-150'
+			: navbar.animationSpeed === 'slow'
+				? 'duration-500'
+				: navbar.animationSpeed === 'none'
+					? 'duration-0'
+					: 'duration-300'
+	);
+
+	const previewFloating = $derived(previewScrolled && navbar.scrollBehavior === 'floating-compact');
+	const previewCompact = $derived(previewScrolled && navbar.scrollBehavior !== 'full');
+	const previewMorphDelayClass = $derived(
+		navbar.animationSpeed === 'none' ? 'delay-0' : previewFloating ? 'delay-75' : 'delay-0'
+	);
+	const previewLineReturnDelayClass = $derived(
+		navbar.animationSpeed === 'none'
+			? 'delay-0'
+			: navbar.animationSpeed === 'fast'
+				? 'delay-100'
+				: navbar.animationSpeed === 'slow'
+					? 'delay-300'
+					: 'delay-200'
+	);
+	const previewShapeClass = $derived(
+		navbar.scrolledShape === 'pill'
+			? 'rounded-full'
+			: navbar.scrolledShape === 'square'
+				? 'rounded-none'
+				: 'rounded-2xl'
+	);
+	const previewMaxWidthClass = $derived(
+		navbar.scrolledMaxWidth === '4xl'
+			? 'max-w-[76%]'
+			: navbar.scrolledMaxWidth === '6xl'
+				? 'max-w-[94%]'
+				: 'max-w-[85%]'
+	);
+
+	function previewLinkClass(index: number): string {
+		const size = previewCompact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs sm:text-sm';
+		if (index === 0) {
+			if (navbar.activeIndicator === 'pill') {
+				return `rounded-lg ${size} bg-primary font-semibold text-white`;
+			}
+			if (navbar.activeIndicator === 'dot') {
+				return `rounded-lg ${size} bg-primary/8 font-semibold text-primary after:absolute after:bottom-0.5 after:left-1/2 after:size-1.5 after:-translate-x-1/2 after:rounded-full after:bg-accent`;
+			}
+			return `rounded-lg ${size} bg-primary/8 font-semibold text-primary after:absolute after:inset-x-2 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-accent`;
+		}
+		if (navbar.hoverEffect === 'underline') {
+			return `rounded-lg ${size} text-ink/85 hover:text-primary after:absolute after:inset-x-2 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-primary/60 after:transition-transform hover:after:scale-x-100`;
+		}
+		if (navbar.hoverEffect === 'minimal') {
+			return `rounded-lg ${size} text-ink/85 hover:text-primary`;
+		}
+		return `rounded-lg ${size} text-ink/85 hover:bg-bg-subtle hover:text-primary`;
+	}
 
 	const itemCount = $derived(items.reduce((n, item) => n + 1 + item.children.length, 0));
 
@@ -434,6 +518,212 @@
 					Perubahan hanya diterapkan setelah menekan <strong>Simpan Menu</strong>. Item dengan
 					submenu tampil sebagai dropdown di navigasi utama.
 				</p>
+			</div>
+		</div>
+
+		<!-- Pengaturan Gaya & Animasi Menu Bar -->
+		<div class="card space-y-6 p-5">
+			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+				<div class="flex items-center gap-2.5">
+					<SlidersHorizontal size={18} class="text-primary" aria-hidden="true" />
+					<div>
+						<h2 class="font-display font-bold">Gaya &amp; Animasi Menu Bar</h2>
+						<p class="text-xs opacity-70">
+							Atur tampilan menu saat di posisi atas, perubahan ukuran saat halaman di-scroll ke
+							bawah, serta efek animasinya.
+						</p>
+					</div>
+				</div>
+				<button type="button" class="btn btn-sm preset-tonal" onclick={resetNavbarDefaults}>
+					<RotateCcw size={14} /> Reset Gaya Bawaan
+				</button>
+			</div>
+
+			<div class="grid gap-6 lg:grid-cols-[1fr_minmax(0,420px)]">
+				<div class="grid gap-4 sm:grid-cols-2">
+					<label class="label">
+						<span class="text-sm font-semibold">Perilaku Saat Scroll ke Bawah</span>
+						<select class="select" bind:value={navbar.scrollBehavior}>
+							<option value="floating-compact">
+								Mengambang &amp; Lebih Pendek (Floating Compact)
+							</option>
+							<option value="compact-full">Menyusut Tinggi (Tetap Lebar Penuh)</option>
+							<option value="full">Tetap Ukuran Penuh (Tanpa Menyusut)</option>
+						</select>
+					</label>
+
+					<label class="label">
+						<span class="text-sm font-semibold">Lebar Menu Saat Scroll</span>
+						<select
+							class="select"
+							bind:value={navbar.scrolledMaxWidth}
+							disabled={navbar.scrollBehavior !== 'floating-compact'}
+						>
+							<option value="4xl">Pendek / Ramping (Max 4XL)</option>
+							<option value="5xl">Sedang / Proporsional (Max 5XL)</option>
+							<option value="6xl">Lebar (Max 6XL)</option>
+						</select>
+					</label>
+
+					<label class="label">
+						<span class="text-sm font-semibold">Bentuk Sudut Saat Scroll</span>
+						<select
+							class="select"
+							bind:value={navbar.scrolledShape}
+							disabled={navbar.scrollBehavior !== 'floating-compact'}
+						>
+							<option value="rounded">Sudut Membulat Modern (Rounded XL)</option>
+							<option value="pill">Kapsul Penuh (Pill Shape)</option>
+							<option value="square">Sudut Tegas Teknikal (Square)</option>
+						</select>
+					</label>
+
+					<label class="label">
+						<span class="text-sm font-semibold">Kecepatan Animasi Transisi</span>
+						<select class="select" bind:value={navbar.animationSpeed}>
+							<option value="fast">Cepat (150ms)</option>
+							<option value="normal">Normal &amp; Halus (300ms)</option>
+							<option value="slow">Lambat &amp; Elegan (500ms)</option>
+							<option value="none">Tanpa Animasi (Instan)</option>
+						</select>
+					</label>
+
+					<label class="label">
+						<span class="text-sm font-semibold">Gaya Hover Item Menu</span>
+						<select class="select" bind:value={navbar.hoverEffect}>
+							<option value="pill">Kotak Latar Halus (Pill Highlight)</option>
+							<option value="underline">Garis Bawah Animasi (Animated Underline)</option>
+							<option value="minimal">Minimalis (Perubahan Warna Teks)</option>
+						</select>
+					</label>
+
+					<label class="label">
+						<span class="text-sm font-semibold">Indikator Menu Aktif</span>
+						<select class="select" bind:value={navbar.activeIndicator}>
+							<option value="bar">Garis Aksen Bawah + Latar Halus</option>
+							<option value="pill">Blok Warna Utama Penuh (Solid Pill)</option>
+							<option value="dot">Titik Aksen Bawah (Accent Dot)</option>
+						</select>
+					</label>
+
+					<label class="label sm:col-span-2">
+						<span class="text-sm font-semibold">Animasi Dropdown Submenu</span>
+						<select class="select" bind:value={navbar.dropdownAnimation}>
+							<option value="slide">Meluncur Halus dari Atas (Slide Down)</option>
+							<option value="scale">Membesar Halus (Scale Zoom)</option>
+							<option value="fade">Memudar Halus (Fade In)</option>
+							<option value="none">Tanpa Animasi</option>
+						</select>
+					</label>
+
+					<div class="flex flex-col gap-2.5 pt-1 sm:col-span-2 sm:flex-row sm:gap-6">
+						<label class="flex items-center gap-2">
+							<input class="checkbox" type="checkbox" bind:checked={navbar.backdropBlur} />
+							<span class="text-sm">Efek Kaca Buram (Backdrop Blur)</span>
+						</label>
+						<label class="flex items-center gap-2">
+							<input class="checkbox" type="checkbox" bind:checked={navbar.showTopAccentBar} />
+							<span class="text-sm">Tampilkan Garis Aksen Blueprint di Atas</span>
+						</label>
+					</div>
+				</div>
+
+				<!-- Pratinjau Interaktif Menu Bar -->
+				<div class="flex flex-col justify-between rounded-xl border border-line bg-bg-subtle p-4">
+					<div class="space-y-3">
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-mono text-xs font-semibold tracking-wider text-primary uppercase">
+								Pratinjau Menu Bar
+							</span>
+							<div class="inline-flex rounded-lg border border-line bg-bg p-0.5 text-xs">
+								<button
+									type="button"
+									class="rounded-md px-2.5 py-1 font-medium transition-colors {!previewScrolled
+										? 'bg-primary text-white'
+										: 'text-ink-muted hover:text-ink'}"
+									onclick={() => (previewScrolled = false)}
+								>
+									Posisi Atas
+								</button>
+								<button
+									type="button"
+									class="rounded-md px-2.5 py-1 font-medium transition-colors {previewScrolled
+										? 'bg-primary text-white'
+										: 'text-ink-muted hover:text-ink'}"
+									onclick={() => (previewScrolled = true)}
+								>
+									Saat Scroll
+								</button>
+							</div>
+						</div>
+
+						<div class="blueprint-grid relative overflow-hidden rounded-lg border border-line py-6">
+							<div
+								class="transition-[padding] {previewDurationClass} {previewMorphDelayClass} {previewFloating
+									? 'border-b border-transparent bg-transparent px-3'
+									: `border-b border-line transition-[padding,background-color,border-color] ${previewLineReturnDelayClass} ` +
+										(navbar.backdropBlur ? 'bg-bg/92 backdrop-blur-md' : 'bg-bg')}"
+							>
+								{#if navbar.showTopAccentBar}
+									<div
+										class="h-0.5 w-full bg-[linear-gradient(90deg,var(--color-primary)_0%,var(--color-primary)_75%,var(--color-accent)_75%,var(--color-accent)_100%)] {previewFloating
+											? 'opacity-0 transition-none'
+											: `opacity-100 transition-opacity duration-150 ${previewLineReturnDelayClass}`}"
+									></div>
+								{/if}
+								<div
+									class="mx-auto flex items-center justify-between gap-2 transition-[max-width,min-height,padding,border-radius,background-color,box-shadow,border-color] {previewDurationClass} {previewMorphDelayClass} {previewFloating
+										? `min-h-11 ${previewMaxWidthClass} ${previewShapeClass} border border-primary/20 px-3 py-1 shadow-md ${navbar.backdropBlur ? 'bg-bg/92 backdrop-blur-md' : 'bg-bg'}`
+										: previewCompact
+											? 'min-h-11 max-w-full border border-transparent px-3 py-1'
+											: 'min-h-15 max-w-full border border-transparent px-3.5 py-2'}"
+								>
+									<div
+										class="flex min-w-0 items-center transition-[gap] {previewDurationClass} {previewCompact
+											? 'gap-0'
+											: 'gap-2'}"
+									>
+										<img
+											src={schoolLogo}
+											alt=""
+											class="shrink-0 object-contain transition-all {previewDurationClass} {previewCompact
+												? 'size-7'
+												: 'size-9'}"
+										/>
+										<span
+											class="min-w-0 overflow-hidden truncate font-display text-xs font-bold text-ink transition-[max-width,opacity] {previewCompact
+												? 'max-w-0 opacity-0 duration-100'
+												: `max-w-28 opacity-100 ${previewDurationClass} ${previewLineReturnDelayClass}`}"
+										>
+											Nama Sekolah
+										</span>
+									</div>
+									<div class="flex flex-wrap items-center gap-1">
+										{#each previewItems.slice(0, 4) as pItem, idx (pItem.url + idx)}
+											<span
+												class="relative cursor-default font-medium transition-all {previewDurationClass} {previewLinkClass(
+													idx
+												)}"
+											>
+												{pItem.title}
+											</span>
+										{/each}
+										<span
+											class="ml-1 rounded-xl bg-accent px-2.5 py-1 font-display text-xs font-bold text-on-accent"
+										>
+											SPMB
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<p class="mt-3 text-xs text-ink-muted">
+						Klik <strong>Posisi Atas</strong> / <strong>Saat Scroll</strong> untuk menguji animasi penyusutan
+						menu bar secara langsung.
+					</p>
+				</div>
 			</div>
 		</div>
 	</form>

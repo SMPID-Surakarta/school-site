@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defaultNavbarConfig } from '$lib/utils/navigation';
 
 const menuItemBase = {
 	id: z
@@ -22,8 +23,29 @@ export const menuNodeSchema = z.object({
 });
 export type MenuNodeInput = z.infer<typeof menuNodeSchema>;
 
-/** Whole navigation tree, saved in one submit (WordPress-style "Save Menu"). */
+/** Style & animation settings for the public navigation bar. */
+export const navbarConfigSchema = z.object({
+	scrollBehavior: z
+		.enum(['floating-compact', 'compact-full', 'full'])
+		.default(defaultNavbarConfig.scrollBehavior),
+	scrolledMaxWidth: z.enum(['4xl', '5xl', '6xl']).default(defaultNavbarConfig.scrolledMaxWidth),
+	scrolledShape: z.enum(['rounded', 'pill', 'square']).default(defaultNavbarConfig.scrolledShape),
+	hoverEffect: z.enum(['pill', 'underline', 'minimal']).default(defaultNavbarConfig.hoverEffect),
+	activeIndicator: z.enum(['bar', 'pill', 'dot']).default(defaultNavbarConfig.activeIndicator),
+	dropdownAnimation: z
+		.enum(['slide', 'scale', 'fade', 'none'])
+		.default(defaultNavbarConfig.dropdownAnimation),
+	animationSpeed: z
+		.enum(['fast', 'normal', 'slow', 'none'])
+		.default(defaultNavbarConfig.animationSpeed),
+	backdropBlur: z.boolean().default(defaultNavbarConfig.backdropBlur),
+	showTopAccentBar: z.boolean().default(defaultNavbarConfig.showTopAccentBar)
+});
+export type NavbarConfigInput = z.infer<typeof navbarConfigSchema>;
+
+/** Whole navigation tree + optional navbar style config, saved in one submit. */
 export const saveMenuTreeSchema = z.object({
-	items: z.array(menuNodeSchema).max(30).default([])
+	items: z.array(menuNodeSchema).max(30).default([]),
+	navbar: navbarConfigSchema.optional()
 });
 export type SaveMenuTreeInput = z.infer<typeof saveMenuTreeSchema>;

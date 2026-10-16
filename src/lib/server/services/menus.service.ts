@@ -3,8 +3,15 @@ import { can } from '$lib/rbac';
 import { AppError } from '$lib/server/errors';
 import * as menusRepo from '$lib/server/repositories/menus.repository';
 import * as pagesRepo from '$lib/server/repositories/pages.repository';
-import type { SaveMenuTreeInput } from '$lib/server/validators/menus';
-import type { NavLink } from '$lib/utils/navigation';
+import * as settingsRepo from '$lib/server/repositories/settings.repository';
+import { navbarConfigSchema, type SaveMenuTreeInput } from '$lib/server/validators/menus';
+import {
+	defaultNavbarConfig,
+	resolveNavbarConfig,
+	type NavbarConfig,
+	type NavLink
+} from '$lib/utils/navigation';
+import { defaultTheme } from '$lib/utils/theme';
 
 /** Acting user for permission checks. */
 export type Actor = { id: string; role: Role };
@@ -49,7 +56,14 @@ export async function getMenuTree(actor: Actor): Promise<MenuTreeNode[]> {
 	return nodes;
 }
 
-/** Replace the whole navigation tree (WordPress-style "Save Menu"). */
+/** Read navbar style & animation configuration for the admin builder. */
+export async function getNavbarConfig(actor: Actor): Promise<NavbarConfig> {
+	if (!can(actor.role, 'read', 'menus')) throw AppError.forbidden();
+	const current = await settingsRepo.get();
+	return resolveNavbarConfig(current?.themeConfig?.navbar);
+}
+
+/** Replace the whole navigation tree (WordPress-style "Save Menu") and optional navbar config. */
 export async function saveMenuTree(actor: Actor, input: SaveMenuTreeInput): Promise<void> {
 	if (!can(actor.role, 'update', 'menus')) throw AppError.forbidden();
 
@@ -67,6 +81,23 @@ export async function saveMenuTree(actor: Actor, input: SaveMenuTreeInput): Prom
 			}))
 		}))
 	);
+
+	if (input.navbar) {
+		const parsedNavbar = navbarConfigSchema.safeParse(input.navbar);
+		const navbar = parsedNavbar.success ? parsedNavbar.data : defaultNavbarConfig;
+		const current = await settingsRepo.get();
+		const baseTheme = current?.themeConfig ?? {
+			primaryColor: defaultTheme.primaryColor,
+			accentColor: defaultTheme.accentColor,
+			fontFamily: defaultTheme.fontFamily
+		};
+		await settingsRepo.upsert({
+			themeConfig: {
+				...baseTheme,
+				navbar
+			}
+		});
+	}
 }
 
 /** Published CMS pages offered as quick links in the menu builder. */

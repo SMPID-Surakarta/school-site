@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('$lib/server/repositories/menus.repository');
 vi.mock('$lib/server/repositories/pages.repository');
+vi.mock('$lib/server/repositories/settings.repository');
 
 import * as menusRepo from '$lib/server/repositories/menus.repository';
 import * as pagesRepo from '$lib/server/repositories/pages.repository';
+import * as settingsRepo from '$lib/server/repositories/settings.repository';
 import * as menusService from '$lib/server/services/menus.service';
+import { defaultNavbarConfig } from '$lib/utils/navigation';
 import type { Menu } from '$lib/db/schema';
 
 const ADMIN = { id: 'admin-1', role: 'ADMIN' as const };
@@ -88,6 +91,33 @@ describe('menus.service.saveMenuTree', () => {
 				children: [{ id: 'c1', title: 'Sejarah', url: '/sejarah', visible: true }]
 			}
 		]);
+	});
+
+	it('persists navbar style & animation settings when provided', async () => {
+		const navbar = {
+			...defaultNavbarConfig,
+			scrollBehavior: 'compact-full' as const,
+			scrolledShape: 'pill' as const,
+			animationSpeed: 'fast' as const
+		};
+		vi.mocked(settingsRepo.get).mockResolvedValue(undefined);
+		await menusService.saveMenuTree(ADMIN, { ...input, navbar });
+		expect(settingsRepo.upsert).toHaveBeenCalledWith({
+			themeConfig: expect.objectContaining({ navbar })
+		});
+	});
+});
+
+describe('menus.service.getNavbarConfig', () => {
+	it('returns defaults when unconfigured', async () => {
+		vi.mocked(settingsRepo.get).mockResolvedValue(undefined);
+		await expect(menusService.getNavbarConfig(ADMIN)).resolves.toEqual(defaultNavbarConfig);
+	});
+
+	it('rejects non-ADMIN roles', async () => {
+		await expect(menusService.getNavbarConfig(EDITOR)).rejects.toMatchObject({
+			code: 'FORBIDDEN'
+		});
 	});
 });
 

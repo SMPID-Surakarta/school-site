@@ -9,6 +9,7 @@
 		ChevronLeft,
 		ChevronRight,
 		Megaphone,
+		Newspaper,
 		Trophy
 	} from '@lucide/svelte';
 	import { onMount } from 'svelte';
@@ -74,6 +75,9 @@
 			{ value: data.stats.agendas, label: 'Agenda Kegiatan' }
 		].filter((s) => s.value > 0)
 	);
+
+	const featuredPost = $derived(data.latestPosts[0]);
+	const otherPosts = $derived(data.latestPosts.slice(1));
 
 	const dateFmt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' });
 </script>
@@ -357,85 +361,99 @@
 					class="shrink-0 text-sm font-semibold text-primary hover:underline">Semua berita →</a
 				>
 			</div>
-			<div class="grid gap-px overflow-hidden border border-line bg-line lg:grid-cols-2">
-				{#each data.latestPosts as post, index (post.id)}
-					<a
-						href={resolve(`/berita/${post.slug}`)}
-						class="group relative flex min-h-56 flex-col justify-end overflow-hidden {index === 0 &&
-						!post.thumbnailUrl
-							? 'bg-primary'
-							: 'bg-bg'} {index === 0 ? 'lg:row-span-2 lg:min-h-[29rem]' : 'sm:min-h-64'}"
-					>
-						{#if post.thumbnailUrl}
-							<img
-								src={post.thumbnailUrl}
-								alt={post.title}
-								class="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-								loading="lazy"
-							/>
-							<div
-								class="absolute inset-0 bg-gradient-to-t from-ink via-ink/65 to-transparent"
-							></div>
+			{#if featuredPost}
+				<div class="grid gap-8 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
+					<a href={resolve(`/berita/${featuredPost.slug}`)} class="group block">
+						{#if featuredPost.thumbnailUrl}
+							<div class="crop-marks aspect-[16/9] overflow-hidden bg-bg-subtle">
+								<img
+									src={featuredPost.thumbnailUrl}
+									alt={featuredPost.thumbnailAltText || featuredPost.title}
+									width={featuredPost.thumbnailWidth ?? undefined}
+									height={featuredPost.thumbnailHeight ?? undefined}
+									class="size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+									loading="lazy"
+								/>
+							</div>
 						{:else}
 							<div
-								aria-hidden="true"
-								class="blueprint-grid absolute inset-0 {index === 0 ? 'opacity-10' : 'opacity-35'}"
-							></div>
-							<span
-								aria-hidden="true"
-								class="absolute top-4 right-5 font-display text-7xl font-bold {index === 0
-									? 'text-white/10'
-									: 'text-primary/10'}"
+								class="blueprint-grid crop-marks flex aspect-[16/9] items-center justify-center bg-bg-subtle text-primary"
 							>
-								{String(index + 1).padStart(2, '0')}
-							</span>
+								<Newspaper class="size-12" strokeWidth={1.25} />
+							</div>
 						{/if}
 						<div
-							class="relative p-5 {post.thumbnailUrl || index === 0
-								? 'text-white'
-								: 'text-ink'} sm:p-6"
+							class="mt-4 flex flex-wrap items-center gap-3 font-mono text-[0.68rem] tracking-widest uppercase"
 						>
-							<div
-								class="mb-3 flex flex-wrap items-center gap-3 font-mono text-[0.68rem] tracking-widest uppercase"
-							>
-								{#if post.categoryName}<span
-										class={post.thumbnailUrl
-											? 'text-accent-on-dark'
-											: index === 0
-												? 'text-accent-on-primary'
-												: 'text-primary'}>{post.categoryName}</span
-									>{/if}
-								{#if post.publishedAt}<span
-										class={post.thumbnailUrl || index === 0 ? 'text-white/70' : 'text-ink-muted'}
-										>{dateFmt.format(new Date(post.publishedAt))}</span
-									>{/if}
-							</div>
-							<h3
-								class="font-display font-bold text-balance {index === 0
-									? 'text-2xl sm:text-3xl'
-									: 'text-xl'}"
-							>
-								{post.title}
-							</h3>
-							{#if post.excerpt}
-								<p
-									class="mt-2 line-clamp-2 text-sm {post.thumbnailUrl || index === 0
-										? 'text-white/75'
-										: 'text-ink-muted'}"
-								>
-									{post.excerpt}
-								</p>
+							{#if featuredPost.categoryName}
+								<span class="text-primary">{featuredPost.categoryName}</span>
 							{/if}
-							<span
-								class="mt-4 inline-flex items-center gap-1 text-sm font-bold group-hover:underline"
-								>Baca berita <ArrowRight class="size-4" /></span
-							>
+							{#if featuredPost.publishedAt}
+								<span class="text-ink-muted">
+									{dateFmt.format(new Date(featuredPost.publishedAt))}
+								</span>
+							{/if}
 						</div>
+						<h3
+							class="mt-2 font-display text-2xl font-bold text-balance group-hover:text-primary sm:text-3xl"
+						>
+							{featuredPost.title}
+						</h3>
+						{#if featuredPost.excerpt}
+							<p class="mt-3 line-clamp-3 max-w-2xl text-ink-muted">{featuredPost.excerpt}</p>
+						{/if}
+						<span
+							class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary group-hover:underline"
+						>
+							Baca berita <ArrowRight class="size-4" />
+						</span>
 					</a>
-				{:else}
-					<p class="text-ink-muted">Belum ada berita.</p>
-				{/each}
-			</div>
+
+					<div class="flex flex-col divide-y divide-line border-t border-line">
+						{#each otherPosts as post (post.id)}
+							<a href={resolve(`/berita/${post.slug}`)} class="group flex items-start gap-4 py-4">
+								{#if post.thumbnailUrl}
+									<img
+										src={post.thumbnailUrl}
+										alt={post.thumbnailAltText || post.title}
+										width={post.thumbnailWidth ?? undefined}
+										height={post.thumbnailHeight ?? undefined}
+										class="size-20 shrink-0 object-cover"
+										loading="lazy"
+									/>
+								{:else}
+									<span
+										class="blueprint-grid flex size-20 shrink-0 items-center justify-center bg-bg-subtle text-primary"
+									>
+										<Newspaper class="size-7" strokeWidth={1.25} />
+									</span>
+								{/if}
+								<div class="min-w-0">
+									<div
+										class="flex flex-wrap items-center gap-2 font-mono text-[0.65rem] tracking-widest uppercase"
+									>
+										{#if post.categoryName}
+											<span class="text-primary">{post.categoryName}</span>
+										{/if}
+										{#if post.publishedAt}
+											<span class="text-ink-muted">
+												{dateFmt.format(new Date(post.publishedAt))}
+											</span>
+										{/if}
+									</div>
+									<h3
+										class="mt-1 line-clamp-2 font-display font-bold text-balance group-hover:text-primary"
+									>
+										{post.title}
+									</h3>
+								</div>
+							</a>
+						{/each}
+					</div>
+				</div>
+			{:else}
+				<p class="text-ink-muted">Belum ada berita.</p>
+			{/if}
 		</section>
 	{/if}
 

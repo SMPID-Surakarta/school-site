@@ -11,13 +11,14 @@ export const load: PageServerLoad = async (event) => {
 	const user = session!.user;
 	const actor = { id: user.id, role: user.role };
 
-	const [tree, pageLinks] = await Promise.all([
+	const [tree, pageLinks, navbar] = await Promise.all([
 		menusService.getMenuTree(actor),
-		menusService.listPageLinks(actor)
+		menusService.listPageLinks(actor),
+		menusService.getNavbarConfig(actor)
 	]);
 
 	return {
-		form: await superValidate({ items: tree }, zod4(saveMenuTreeSchema)),
+		form: await superValidate({ items: tree, navbar }, zod4(saveMenuTreeSchema)),
 		pageLinks
 	};
 };
@@ -39,8 +40,11 @@ export const actions: Actions = {
 		}
 
 		// Return the fresh tree so new items get their generated ids.
-		const tree = await menusService.getMenuTree(actor);
-		const freshForm = await superValidate({ items: tree }, zod4(saveMenuTreeSchema));
+		const [tree, navbar] = await Promise.all([
+			menusService.getMenuTree(actor),
+			menusService.getNavbarConfig(actor)
+		]);
+		const freshForm = await superValidate({ items: tree, navbar }, zod4(saveMenuTreeSchema));
 		return message(freshForm, 'Menu navigasi berhasil disimpan');
 	}
 };

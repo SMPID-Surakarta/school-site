@@ -7,6 +7,7 @@ import {
 	landingPageSchema,
 	type LandingPageInput
 } from '$lib/server/validators/landing-page';
+import { defaultSpmbConfig, spmbSchema, type SpmbConfigInput } from '$lib/server/validators/spmb';
 import type { SettingsInput } from '$lib/server/validators/settings';
 import { themeSchema, type ThemeInput } from '$lib/server/validators/theme';
 import { defaultTheme } from '$lib/utils/theme';
@@ -33,6 +34,19 @@ export async function saveLandingPage(actorRole: Role, input: LandingPageInput):
 	return settingsRepo.upsert({ landingPage: landingPageSchema.parse(input) });
 }
 
+export async function getSpmb(actorRole: Role): Promise<SpmbConfigInput> {
+	if (!can(actorRole, 'read', 'settings')) throw AppError.forbidden();
+	const current = await settingsRepo.get();
+	if (!current?.spmbConfig) return defaultSpmbConfig;
+	const parsed = spmbSchema.safeParse(current.spmbConfig);
+	return parsed.success ? parsed.data : defaultSpmbConfig;
+}
+
+export async function saveSpmb(actorRole: Role, input: SpmbConfigInput): Promise<Settings> {
+	if (!can(actorRole, 'update', 'settings')) throw AppError.forbidden();
+	return settingsRepo.upsert({ spmbConfig: spmbSchema.parse(input) });
+}
+
 export async function getTheme(actorRole: Role): Promise<ThemeInput> {
 	if (!can(actorRole, 'read', 'settings')) throw AppError.forbidden();
 	const current = await settingsRepo.get();
@@ -45,7 +59,11 @@ export async function saveTheme(actorRole: Role, input: ThemeInput): Promise<Set
 	const result = themeSchema.safeParse(input);
 	if (!result.success)
 		throw AppError.validation('Konfigurasi tema tidak valid', result.error.flatten());
-	return settingsRepo.upsert({ themeConfig: result.data });
+	const current = await settingsRepo.get();
+	const existingNavbar = current?.themeConfig?.navbar;
+	return settingsRepo.upsert({
+		themeConfig: existingNavbar ? { ...result.data, navbar: existingNavbar } : result.data
+	});
 }
 
 export async function saveSettings(actorRole: Role, input: SettingsInput): Promise<Settings> {

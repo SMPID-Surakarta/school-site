@@ -2,6 +2,7 @@ import { check, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-o
 import { sql } from 'drizzle-orm';
 import { media } from './media';
 import type { ThemeConfig } from '$lib/utils/theme';
+import type { SpmbConfigInput } from '$lib/server/validators/spmb';
 
 /**
  * Single-row configuration table. Always enforced to `id = 1` via a check constraint
@@ -75,6 +76,7 @@ export const settings = pgTable(
 			onDelete: 'set null'
 		}),
 		landingPage: jsonb('landing_page').$type<LandingPageConfig>(),
+		spmbConfig: jsonb('spmb_config').$type<SpmbConfigInput>(),
 		socialMedia: jsonb('social_media').$type<SocialMedia>(),
 		footerConfig: jsonb('footer_config').$type<FooterConfig>(),
 		themeConfig: jsonb('theme_config').$type<ThemeConfig>(),

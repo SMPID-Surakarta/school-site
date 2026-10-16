@@ -22,6 +22,7 @@ import {
 	landingPageSchema,
 	type LandingPageInput
 } from '$lib/server/validators/landing-page';
+import { defaultSpmbConfig, spmbSchema, type SpmbConfigInput } from '$lib/server/validators/spmb';
 import type { Agenda, Category, Contact, Faq, Page, Settings } from '$lib/db/schema';
 
 /**
@@ -54,6 +55,13 @@ function toPage(value: string | null): number {
 
 export async function getSiteSettings(): Promise<Settings | undefined> {
 	return settingsRepo.get();
+}
+
+export async function getSpmbPage(): Promise<SpmbConfigInput> {
+	const current = await settingsRepo.get();
+	if (!current?.spmbConfig) return defaultSpmbConfig;
+	const parsed = spmbSchema.safeParse(current.spmbConfig);
+	return parsed.success ? parsed.data : defaultSpmbConfig;
 }
 
 export type PublicNavChild = { id: string; title: string; url: string };

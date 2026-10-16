@@ -10,7 +10,8 @@ const STATIC_PATHS = [
 	'/agenda',
 	'/unduhan',
 	'/faq',
-	'/kontak'
+	'/kontak',
+	'/spmb'
 ];
 
 function xmlEscape(value: string): string {

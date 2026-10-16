@@ -8,6 +8,7 @@ const ADMIN_ONLY_PREFIXES = [
 	'/admin/users',
 	'/admin/settings',
 	'/admin/landing-page',
+	'/admin/spmb',
 	'/admin/menu',
 	'/admin/banner'
 ];

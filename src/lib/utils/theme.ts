@@ -1,7 +1,10 @@
+import { defaultNavbarConfig, resolveNavbarConfig, type NavbarConfig } from '$lib/utils/navigation';
+
 export type ThemeConfig = {
 	primaryColor: string;
 	accentColor: string;
 	fontFamily: 'jakarta' | 'grotesk';
+	navbar?: NavbarConfig;
 };
 
 export const defaultTheme: ThemeConfig = {
@@ -9,6 +12,8 @@ export const defaultTheme: ThemeConfig = {
 	accentColor: '#f2994a',
 	fontFamily: 'jakarta'
 };
+
+export { defaultNavbarConfig, resolveNavbarConfig, type NavbarConfig };
 
 export const themePresets = [
 	{ name: 'Biru Teknik', primaryColor: '#1d4e89', accentColor: '#f2994a' },

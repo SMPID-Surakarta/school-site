@@ -10,12 +10,19 @@ test.describe('public responsive layout', () => {
 			await page.setViewportSize({ width, height: 844 });
 			await page.goto('/');
 			const header = page.getByRole('banner');
+			const innerBar = header.locator('[data-navbar-inner]');
 			await expect(header).toHaveAttribute('data-scrolled', 'false');
 			const initialHeight = (await header.boundingBox())!.height;
+			const initialInnerWidth = (await innerBar.boundingBox())!.width;
 			await page.evaluate(() => window.scrollTo(0, 650));
 			await expect(header).toHaveAttribute('data-scrolled', 'true');
 			await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
-			expect((await header.boundingBox())!.height).toBe(initialHeight);
+			await expect
+				.poll(async () => (await header.boundingBox())!.height)
+				.toBeLessThan(initialHeight);
+			await expect
+				.poll(async () => (await innerBar.boundingBox())!.width)
+				.toBeLessThan(initialInnerWidth);
 			await page.screenshot({
 				path: testInfo.outputPath(`navbar-${width}.png`),
 				animations: 'disabled'

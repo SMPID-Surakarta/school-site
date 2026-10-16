@@ -75,7 +75,7 @@
 
 		<label class="label">
 			<span>URL Tombol</span>
-			<input class="input" name="buttonUrl" bind:value={$form.buttonUrl} placeholder="/ppdb" />
+			<input class="input" name="buttonUrl" bind:value={$form.buttonUrl} placeholder="/spmb" />
 			{#if $errors.buttonUrl}<span class="text-sm text-error-500">{$errors.buttonUrl}</span>{/if}
 		</label>
 

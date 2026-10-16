@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "spmb_config" jsonb;
