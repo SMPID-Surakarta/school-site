@@ -18,7 +18,7 @@ const config: SvelteKitAuthConfig = {
 	trustHost: true,
 	// Credentials provider requires stateless JWT sessions in Auth.js.
 	session: { strategy: 'jwt' },
-	pages: { signIn: '/login' },
+	pages: { signIn: '/login', error: '/login' },
 	providers: [
 		Credentials({
 			credentials: {

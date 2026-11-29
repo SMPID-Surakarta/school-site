@@ -9,23 +9,27 @@ import {
 	isAllowedImageMime
 } from '$lib/server/validators/media';
 import { processImage } from './images';
-import { deleteObject, putObject, readObject } from './local';
+import * as local from './local';
+import * as s3 from './s3';
 
 /**
- * Storage facade. All media create/delete flows go through here so that disk writes and
- * the `media` table stay in sync (storage.instructions). Never touch the upload
- * directory directly elsewhere.
+ * Storage facade. All media create/delete flows go through here so that object storage
+ * (S3-compatible when configured, local disk fallback otherwise) and the `media` table
+ * stay in sync. Never touch the storage backend directly elsewhere.
  */
 
-/** Local-disk storage is always available; kept for route/UI gating call sites. */
+/** Active storage backend is always available (S3 when configured, else local disk). */
 export const isStorageConfigured: boolean = true;
+
+/** Whether uploads are stored in S3-compatible object storage. */
+export const isS3Enabled: boolean = s3.isS3Configured;
 
 export type UploadOptions = {
 	altText?: string | null;
 	uploadedBy?: string | null;
 };
 
-/** Validate + resize/compress to WebP/AVIF (smaller wins) + write to disk + persist a `media` row. */
+/** Validate + resize/compress to WebP/AVIF (smaller wins) + upload + persist a `media` row. */
 export async function uploadImage(file: File, options: UploadOptions = {}): Promise<Media> {
 	if (file.size === 0) throw AppError.validation('Empty file');
 	if (file.size > MAX_IMAGE_BYTES) throw AppError.validation('Image exceeds maximum size (8 MB)');
@@ -37,7 +41,9 @@ export async function uploadImage(file: File, options: UploadOptions = {}): Prom
 	const processed = await processImage(source);
 
 	const key = `images/${randomUUID()}.${processed.ext}`;
-	const url = await putObject(key, processed.buffer);
+	const url = s3.isS3Configured
+		? await s3.putObject(key, processed.buffer, processed.mime)
+		: await local.putObject(key, processed.buffer);
 
 	return mediaRepo.create({
 		filename: key.split('/').pop() ?? key,
@@ -64,7 +70,9 @@ export async function uploadFile(file: File, options: UploadOptions = {}): Promi
 	const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
 	const key = `files/${randomUUID()}-${safeName}`;
 	const buffer = Buffer.from(await file.arrayBuffer());
-	const url = await putObject(key, buffer);
+	const url = s3.isS3Configured
+		? await s3.putObject(key, buffer, file.type)
+		: await local.putObject(key, buffer);
 
 	return mediaRepo.create({
 		filename: safeName,
@@ -85,7 +93,10 @@ export async function deleteMedia(id: string): Promise<void> {
 	const item = await mediaRepo.getById(id);
 	if (!item) throw AppError.notFound('Media not found');
 
-	await deleteObject(item.r2Key);
+	if (s3.isS3Configured) {
+		await s3.deleteObject(item.r2Key);
+	}
+	await local.deleteObject(item.r2Key);
 	await mediaRepo.remove(id);
 }
 
@@ -93,7 +104,23 @@ export async function deleteMedia(id: string): Promise<void> {
 export async function getObject(key: string): Promise<{ buffer: Buffer; mime: string } | null> {
 	const item = await mediaRepo.getByKey(key);
 	if (!item) return null;
-	const buffer = await readObject(item.r2Key);
+
+	let buffer: Buffer | null;
+	if (s3.isS3Configured) {
+		try {
+			buffer = (await s3.readObject(item.r2Key)) ?? (await local.readObject(item.r2Key));
+		} catch (err) {
+			// Fall back to local disk for pre-migration files if S3 is temporarily unavailable.
+			buffer = await local.readObject(item.r2Key);
+			if (!buffer) {
+				console.error('[storage/s3] readObject failed:', err);
+				throw AppError.internal('Gagal membaca berkas dari S3 storage');
+			}
+		}
+	} else {
+		buffer = await local.readObject(item.r2Key);
+	}
 	if (!buffer) return null;
+
 	return { buffer, mime: item.mime };
 }

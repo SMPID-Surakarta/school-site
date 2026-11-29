@@ -1,14 +1,20 @@
 <script lang="ts">
 	import { superForm } from 'sveltekit-superforms';
 	import { page } from '$app/state';
+	import { getAuthErrorMessage } from '$lib/auth/errors';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	// svelte-ignore state_referenced_locally
-	const { form, errors, enhance, submitting } = superForm(data.form);
+	const { form, errors, enhance, submitting, message } = superForm(data.form, {
+		onError() {
+			message.set('Gagal terhubung ke server. Periksa koneksi Anda dan coba lagi.');
+		}
+	});
 
-	const authError = $derived(page.url.searchParams.get('error'));
+	const queryError = $derived(getAuthErrorMessage(page.url.searchParams.get('error')));
+	const errorBanner = $derived($message ?? queryError);
 </script>
 
 <svelte:head><title>Login — Admin</title></svelte:head>
@@ -22,11 +28,13 @@
 			<p class="text-sm text-ink-muted">Gunakan akun admin sekolah Anda.</p>
 		</header>
 
-		{#if authError}
-			<aside class="card preset-tonal-error p-3 text-sm">Email atau password salah.</aside>
+		{#if errorBanner}
+			<aside role="alert" aria-live="assertive" class="card preset-tonal-error p-3 text-sm">
+				{errorBanner}
+			</aside>
 		{/if}
 
-		<form method="POST" use:enhance class="space-y-4">
+		<form method="POST" use:enhance novalidate class="space-y-4">
 			<label class="label">
 				<span>Email</span>
 				<input
@@ -37,7 +45,9 @@
 					bind:value={$form.email}
 					aria-invalid={$errors.email ? 'true' : undefined}
 				/>
-				{#if $errors.email}<span class="text-sm text-error-500">{$errors.email}</span>{/if}
+				{#if $errors.email?.length}
+					<span class="text-sm text-error-500">{$errors.email[0]}</span>
+				{/if}
 			</label>
 
 			<label class="label">
@@ -50,7 +60,9 @@
 					bind:value={$form.password}
 					aria-invalid={$errors.password ? 'true' : undefined}
 				/>
-				{#if $errors.password}<span class="text-sm text-error-500">{$errors.password}</span>{/if}
+				{#if $errors.password?.length}
+					<span class="text-sm text-error-500">{$errors.password[0]}</span>
+				{/if}
 			</label>
 
 			<button type="submit" class="btn preset-filled-primary-500 w-full" disabled={$submitting}>
