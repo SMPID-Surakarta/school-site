@@ -2,6 +2,10 @@
 
 Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
 
+## Deployment
+
+For production deployment with Coolify, see the [Coolify deployment guide](./COOLIFY.md).
+
 ## Creating a project
 
 If you're seeing this, you've probably already done this step. Congrats!
