@@ -36,9 +36,11 @@ akan membuat aplikasi gagal saat startup:
 - `S3_ACCESS_KEY_ID`
 - `S3_SECRET_ACCESS_KEY`
 
-`S3_REGION` opsional (default `auto`), begitu juga `S3_PUBLIC_URL`. Atur
-`S3_FORCE_PATH_STYLE=true` hanya jika provider storage Anda memerlukannya. Bila
-tidak mengaktifkan S3, aplikasi menyimpan upload di disk lokal.
+`S3_REGION` opsional (default `auto`), begitu juga `S3_PUBLIC_URL` dan
+`S3_KEY_PREFIX` (opsional, misalnya `uploads` jika objek disimpan di folder
+`uploads/` dalam bucket). Atur `S3_FORCE_PATH_STYLE=true` hanya jika provider
+storage Anda memerlukannya. Bila tidak mengaktifkan S3, aplikasi menyimpan
+upload di disk lokal.
 
 Pastikan hostname PostgreSQL dapat dijangkau dari container. `localhost` menunjuk
 ke container aplikasi sendiri, bukan ke database di host atau resource Coolify lain.

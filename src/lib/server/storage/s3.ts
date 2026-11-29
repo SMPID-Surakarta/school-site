@@ -55,13 +55,18 @@ function isNotFoundError(err: unknown): boolean {
 	);
 }
 
+function objectKey(key: string): string {
+	const prefix = env.S3_KEY_PREFIX?.replace(/^\/+|\/+$/g, '');
+	return prefix ? `${prefix}/${key}` : key;
+}
+
 /** Uploads a buffer to S3 and returns the public URL for the object. */
 export async function putObject(key: string, body: Buffer, contentType?: string): Promise<string> {
 	try {
 		await getClient().send(
 			new PutObjectCommand({
 				Bucket: env.S3_BUCKET,
-				Key: key,
+				Key: objectKey(key),
 				Body: body,
 				ContentType: contentType ?? 'application/octet-stream',
 				CacheControl: 'public, max-age=31536000, immutable'
@@ -80,7 +85,7 @@ export async function deleteObject(key: string): Promise<void> {
 		await getClient().send(
 			new DeleteObjectCommand({
 				Bucket: env.S3_BUCKET,
-				Key: key
+				Key: objectKey(key)
 			})
 		);
 	} catch (err) {
@@ -96,7 +101,7 @@ export async function readObject(key: string): Promise<Buffer | null> {
 		const res = await getClient().send(
 			new GetObjectCommand({
 				Bucket: env.S3_BUCKET,
-				Key: key
+				Key: objectKey(key)
 			})
 		);
 		if (!res.Body) return null;
@@ -110,7 +115,7 @@ export async function readObject(key: string): Promise<Buffer | null> {
 
 export function publicUrl(key: string): string {
 	if (env.S3_PUBLIC_URL) {
-		return `${env.S3_PUBLIC_URL.replace(/\/+$/, '')}/${key}`;
+		return `${env.S3_PUBLIC_URL.replace(/\/+$/, '')}/${objectKey(key)}`;
 	}
 	return `/uploads/${key}`;
 }

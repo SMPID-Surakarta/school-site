@@ -41,6 +41,10 @@ const envSchema = z
 			(v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
 			z.string().url().optional()
 		),
+		S3_KEY_PREFIX: z.preprocess(
+			(v) => (typeof v === 'string' ? v.trim().replace(/^\/+|\/+$/g, '') : ''),
+			z.string().default('')
+		),
 
 		// Runtime
 		NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

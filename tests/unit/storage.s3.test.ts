@@ -27,22 +27,27 @@ vi.mock('@aws-sdk/client-s3', () => {
 	return { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand };
 });
 
+const mockEnv = vi.hoisted(() => ({
+	S3_ENDPOINT: 'https://s3.example.test',
+	S3_REGION: 'garage',
+	S3_BUCKET: 'websmk',
+	S3_ACCESS_KEY_ID: 'key-id',
+	S3_SECRET_ACCESS_KEY: 'secret-key',
+	S3_FORCE_PATH_STYLE: true,
+	S3_PUBLIC_URL: undefined as string | undefined,
+	S3_KEY_PREFIX: ''
+}));
+
 vi.mock('$lib/server/env', () => ({
-	env: {
-		S3_ENDPOINT: 'https://s3.example.test',
-		S3_REGION: 'garage',
-		S3_BUCKET: 'websmk',
-		S3_ACCESS_KEY_ID: 'key-id',
-		S3_SECRET_ACCESS_KEY: 'secret-key',
-		S3_FORCE_PATH_STYLE: true,
-		S3_PUBLIC_URL: undefined
-	}
+	env: mockEnv
 }));
 
 import * as s3 from '$lib/server/storage/s3';
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	mockEnv.S3_PUBLIC_URL = undefined;
+	mockEnv.S3_KEY_PREFIX = '';
 });
 
 describe('storage/s3', () => {
@@ -81,6 +86,20 @@ describe('storage/s3', () => {
 	it('ignores NoSuchKey on deleteObject', async () => {
 		sendMock.mockRejectedValue({ name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } });
 		await expect(s3.deleteObject('images/missing.webp')).resolves.toBeUndefined();
+	});
+
+	it('applies S3_KEY_PREFIX and S3_PUBLIC_URL to object key and returned URL', async () => {
+		mockEnv.S3_PUBLIC_URL = 'https://s3.mediastream.my.id/';
+		mockEnv.S3_KEY_PREFIX = 'uploads';
+		sendMock.mockResolvedValue({});
+
+		const url = await s3.putObject('images/test.avif', Buffer.from('abc'), 'image/avif');
+		expect(url).toBe('https://s3.mediastream.my.id/uploads/images/test.avif');
+		const [cmd] = sendMock.mock.calls[0];
+		expect(cmd.input).toMatchObject({
+			Bucket: 'websmk',
+			Key: 'uploads/images/test.avif'
+		});
 	});
 
 	it('wraps unexpected putObject errors in AppError.internal', async () => {
