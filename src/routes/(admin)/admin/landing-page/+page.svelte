@@ -21,7 +21,8 @@
 
 	// svelte-ignore state_referenced_locally
 	const { form, errors, enhance, submitting, message } = superForm(data.form, {
-		dataType: 'json'
+		dataType: 'json',
+		resetForm: false
 	});
 
 	const sections = [
